@@ -93,11 +93,62 @@ export async function createTeam(_input: unknown) {
 }
 
 export async function getLeaderboard() {
-  return [];
+  const teams = await Team.aggregate<{
+    teamName: string;
+    totalPoints: number;
+  }>([
+    {
+      $lookup: {
+        from: Activity.collection.name,
+        localField: '_id',
+        foreignField: 'team',
+        as: 'activities',
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        teamName: '$name',
+        totalPoints: { $sum: '$activities.points' },
+      },
+    },
+    { $sort: { totalPoints: -1, teamName: 1 } },
+  ]);
+
+  return teams.map((team, index) => ({
+    ...team,
+    rank: index + 1,
+  }));
 }
 
-export async function suggestWorkouts(_userEmail: string) {
-  return Workout.find().limit(1).lean();
+export async function suggestWorkouts(userEmail: string) {
+  const user = await User.findOne({ email: userEmail.trim().toLowerCase() }).lean();
+  if (!user) {
+    throw httpError(404, 'User not found');
+  }
+
+  const [recentActivity, workouts] = await Promise.all([
+    Activity.findOne({ user: user._id }).sort({ occurredAt: -1 }).lean(),
+    Workout.find().lean(),
+  ]);
+
+  const preferredFocuses = [user.fitnessGoal, recentActivity?.type]
+    .filter((focus): focus is string => typeof focus === 'string' && focus.trim() !== '')
+    .map((focus) => focus.trim().toLowerCase());
+  const rankedWorkouts = workouts
+    .map((workout) => ({
+      workout,
+      focusRank: preferredFocuses.indexOf(workout.focus.trim().toLowerCase()),
+    }))
+    .filter(({ focusRank }) => focusRank >= 0)
+    .sort((left, right) => left.focusRank - right.focusRank);
+
+  return rankedWorkouts.map(({ workout, focusRank }) => ({
+    ...workout,
+    reason: focusRank === 0
+      ? `Recommended for your ${user.fitnessGoal} fitness goal.`
+      : `Recommended based on your recent ${recentActivity?.type} activity.`,
+  }));
 }
 
 export { User };
