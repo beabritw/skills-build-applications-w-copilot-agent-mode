@@ -30,13 +30,28 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 Record your plan here before editing code.
 
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: Implement route components in `octofit-tracker/frontend/src/components` and use `src/api/client.ts` for all API URL construction and fetch behavior. Reuse accessible loading, empty, success, and error states across the four capabilities.
+- Logic tier decision: Keep Express routes thin and put validation, aggregation, and recommendation behavior in explicit service functions under `octofit-tracker/backend/src/services`.
+- Data tier decision: Define required Mongoose validation in the User, Team, Activity, and Workout models before seeding or API work. Use stable demo upserts and preserve unrelated data.
+- Activity tracking approach: Implement and validate user/team references, create activities with computed positive points and `occurredAt`, and expose list and create behavior through `/api/activities`.
+- Team management approach: Validate team names and mascots, default members to an empty array, and expose team creation/listing through `/api/teams`.
+- Leaderboard approach: Aggregate activity points by team, sort totals descending, and assign 1-based ranks.
+- Workout suggestions approach: Match a user by email, derive a pattern or goal from their recent activity, and return workouts ordered by that matching focus with a reason.
+
+## Current implementation baseline
+
+- Data contracts: 4 of 5 tests fail. User, Team, Activity, and Workout validation is incomplete; the idempotent seed test passes.
+- API contracts: 4 of 4 tests fail. Activity and team creation return `501`, leaderboard is empty, and workout suggestions use the wrong recommendation.
+- Presentation contracts: 15 of 15 tests fail. Capability pages remain placeholders and do not render data or accessible loading, empty, and error states.
+
+## Smallest safe implementation order
+
+1. Complete Mongoose validation and relationships for User, Team, Activity, and Workout.
+2. Complete stable, idempotent seed data that preserves unrelated records.
+3. Implement backend services and `/api` routes for activities, teams, leaderboard, and workout suggestions.
+4. Run data and API contract tests, resolving failures capability by capability.
+5. Implement shared frontend fetch behavior and the accessible states and data views for all routes.
+6. Run frontend contract tests, then backend and frontend builds.
 
 ## Test plan
 
